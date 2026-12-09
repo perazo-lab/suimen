@@ -165,7 +165,9 @@ async function getObs(){
   const ts=lt.replace(/[-T:]/g,"").slice(0,12)+"00";
   const [tb,mp]=await Promise.all([fetch("https://www.jma.go.jp/bosai/amedas/const/amedastable.json").then(r=>r.json()),fetch("https://www.jma.go.jp/bosai/amedas/data/map/"+ts+".json").then(r=>r.json())]);
   const out={};
+  const FIX={13:"62078"};
   for(const v of V){let best=null,bd=1e9;
+    const fx=FIX[v.no],fs=fx&&tb[fx],fo=fx&&mp[fx];if(fs&&fo&&fo.wind&&fo.wind[0]!=null){const la=fs.lat[0]+fs.lat[1]/60,lo=fs.lon[0]+fs.lon[1]/60;out[v.no]={st:String(fs.kjName),km:Math.round(Math.hypot((la-v.lat)*111,(lo-v.lon)*91)),w:fo.wind[0],d:fo.windDirection&&fo.windDirection[0]?fo.windDirection[0]*22.5:null,t:fo.temp?fo.temp[0]:null};continue}
     for(const [id,s] of Object.entries(tb)){const o=mp[id];if(!o||!o.wind||o.wind[0]==null)continue;
       const la=s.lat[0]+s.lat[1]/60,lo=s.lon[0]+s.lon[1]/60;const dy=(la-v.lat)*111,dx=(lo-v.lon)*91;const d=Math.hypot(dx,dy);
       if(d<bd){bd=d;best={st:String(s.kjName),km:Math.round(d),w:o.wind[0],d:o.windDirection&&o.windDirection[0]?o.windDirection[0]*22.5:null,t:o.temp?o.temp[0]:null}}}
