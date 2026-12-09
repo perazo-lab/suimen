@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ペラ僧の水面ボード</title>
+<meta name="description" content="全国24のボートレース場の、今日の風と天気が一目で分かるボード。気象庁アメダスの実測と予報から、レースの時間帯の風を1時間ごとに見られる。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 競艇場の掲示板。落ち着いた紙の地に、数字だけが大きく強い
+   IDEA: 場内のオッズ板・水面の掲示板。選んだ1場を主役に、24場を札で並べる
+   PICTURE: 主役カードの特大の風速と方位盤、レース時間の風の棒
+   COLOUR/TYPE: 紙 #F4F2EC・墨紺 #16222E・水の青緑・開催の朱。数字は Barlow Semi Condensed
+   LAYOUT: 帯→主役→24場の札→3日→出典。600px以下は1列 */
+:root{color-scheme:light dark;--bg:light-dark(#F4F2EC,#0F151B);--card:light-dark(#FFFFFF,#18212A);--tile:light-dark(#EFECE4,#202B36);--ink:light-dark(#16222E,#EEF1F3);--mute:light-dark(#6B7480,#97A3AE);--line:light-dark(#E2DED4,#2A3641);--navy:light-dark(#16263A,#0A1119);--sel:light-dark(#16263A,#2C4A68);--red:#D2502E;--w0:light-dark(#3A7BB8,#7FB2E3);--w1:light-dark(#8C7A28,#D7C25A);--w2:light-dark(#C8641E,#F0974F);--w3:light-dark(#B42B22,#FF6F63)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Barlow Semi Condensed","Zen Kaku Gothic New",sans-serif;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.wrap{max-width:1080px;margin:0 auto;padding:0 max(4vw,14px) 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:22px 0 14px;border-bottom:3px solid var(--ink)}
+.brand{font-size:13px;color:var(--mute);font-weight:700}
+.date{font-size:clamp(30px,8vw,44px);line-height:1.05;margin:2px 0 4px}
+.date small{font-size:.5em;margin-left:4px}
+.upd{font-size:13px;color:var(--mute)}
+.btn{appearance:none;border:0;background:var(--navy);color:#fff;font:700 15px "Zen Kaku Gothic New",sans-serif;border-radius:999px;padding:0 18px;min-height:44px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--w0);outline-offset:2px}
+.btn svg{width:18px;height:18px}
+.btn.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.note{margin:12px 0 0;padding:10px 14px;border-radius:14px;background:var(--tile);font-size:13px;color:var(--mute)}
+.note:empty{display:none}
+</style>
+<div class="wrap" style="padding-bottom:0"><header class="top">
+  <div>
+    <div class="brand">ペラ僧の水面ボード</div>
+    <div class="date num" id="date">--月--日</div>
+    <div class="upd" id="upd">データを読み込み中</div>
+  </div>
+  <button class="btn" id="reload" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>更新</button>
+</header>
+<p class="note" id="note"></p></div>
+
+<style>
+.banner{margin:16px 0 0;background:var(--navy);color:#fff;border-radius:22px;padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px;cursor:pointer}
+.banner .k{font-size:12px;opacity:.7;font-weight:700}
+.banner .v{font-size:26px;font-weight:900;line-height:1.15}
+.banner .v span{font-size:13px;opacity:.7;font-weight:700;margin-left:8px}
+.banner .big{font-size:56px;line-height:1}
+.banner .big small{font-size:18px;opacity:.7;margin-left:2px}
+</style>
+<div class="wrap" style="padding-bottom:0"><div class="banner" id="banner" hidden></div></div>
+
+<style>
+.hero{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:clamp(18px,4vw,30px)}
+.hhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.hname{font-size:clamp(32px,8vw,48px);font-weight:900;line-height:1.05;margin:0}
+.badge{background:var(--red);color:#fff;font-size:13px;font-weight:700;border-radius:8px;padding:3px 9px;white-space:nowrap}
+.badge.off{background:var(--tile);color:var(--mute)}
+.when{color:var(--mute);font-size:14px;font-weight:700;white-space:nowrap}
+.title{color:var(--mute);font-size:14px;margin:6px 0 0}
+.now{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;margin-top:18px}
+.lbl{font-size:13px;color:var(--mute);font-weight:700}
+.speed{font-size:clamp(84px,24vw,128px);line-height:.9;margin-top:4px}
+.speed small{font-size:22px;color:var(--mute);margin-left:4px}
+.sub{font-size:14px;color:var(--mute);margin-top:6px}
+.dial{width:clamp(110px,30vw,150px);aspect-ratio:1}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:20px}
+.tile{background:var(--tile);border-radius:16px;padding:12px 10px;text-align:center}
+.tile b{display:block;font-size:24px;line-height:1.2;margin-top:2px}
+.tile i{display:block;font-style:normal;font-size:12px;color:var(--mute);line-height:1.3;margin-top:2px}
+@media(max-width:520px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sec{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:26px 0 10px;flex-wrap:wrap}
+.sec h2{font-size:18px;margin:0;font-weight:900}
+.sec span{font-size:13px;color:var(--mute)}
+.bars{display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:3.2em 22px minmax(0,1fr) 3.6em;align-items:center;gap:10px;font-size:15px}
+.bar .t{color:var(--mute)}
+.bar .tr{height:12px;border-radius:9px;background:var(--tile);position:relative;overflow:hidden}
+.bar .f{position:absolute;inset:0 auto 0 0;border-radius:9px}
+.bar .g{position:absolute;top:0;bottom:0;width:3px;border-radius:2px;background:var(--ink);opacity:.35}
+.bar .v{text-align:right;font-size:20px;white-space:nowrap}
+.bar.past{opacity:.38}
+.ar{width:22px;height:22px;display:block}
+.days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.day{border:1px solid var(--line);border-radius:16px;padding:12px}
+.day .d{font-size:13px;color:var(--mute);font-weight:700}
+.day .w{font-size:15px;font-weight:700;margin:2px 0}
+.day .x{font-size:14px;color:var(--mute)}
+.day .x b{font-size:18px;color:var(--ink)}
+</style>
+<main class="wrap" style="padding-bottom:0"><section class="hero" id="hero" aria-live="polite"><p class="lbl">読み込み中…</p></section></main>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.chip{appearance:none;text-align:left;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;cursor:pointer;min-height:44px;display:grid;gap:2px}
+.chip .n{font-weight:900;font-size:17px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.chip .n i{width:8px;height:8px;border-radius:50%;background:var(--red);flex:none}
+.chip .s{font-size:12px;color:var(--mute);white-space:nowrap}
+.chip .m{font-size:38px;line-height:1;display:flex;align-items:baseline;gap:4px}
+.chip .m small{font-size:14px;color:var(--mute)}
+.chip .m .ar{width:18px;height:18px;align-self:center}
+.chip.off{opacity:.62}
+.chip[aria-pressed=true]{background:var(--sel);color:#fff;border-color:light-dark(var(--sel),#8FB3D6);box-shadow:0 0 0 2px light-dark(transparent,#8FB3D6) inset}
+.chip[aria-pressed=true] .s,.chip[aria-pressed=true] .m small{color:#fff;opacity:.7}
+.foot{font-size:12px;color:var(--mute);line-height:1.7;margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+.foot a{color:inherit}
+</style>
+<section class="wrap">
+  <div class="sec"><h2>レース場を選ぶ</h2><span>数字はレース時間の最大風速（m/s）</span></div>
+  <div class="grid" id="grid"></div>
+  <div class="foot" id="foot">
+    <p>今の風：気象庁アメダス（いちばん近い観測点の実測）。予報：Open-Meteo（各国気象機関のモデル）。開催情報：Boatrace Open API（非公式）。どれも公式のレース情報ではありません。正確な情報はBOAT RACE オフィシャルウェブサイトで確かめてください。</p>
+    <p>矢印は風が吹いていく向き、方位は風が吹いてくる向きです。水面に対する追い風・向かい風ではありません。</p>
+    <p>舟券の購入は20歳から。ペラ僧は予想や買い目を売っていません。</p>
+    <p id="links"></p>
+  </div>
+</section>
+
+<script>
+{
+const LINKS={x:"https://x.com/perazo_boat",note:"https://note.com/perazo_boat",instagram:""};
+const V=[["kiryu","桐生",36.401,139.296],["toda","戸田",35.811,139.672],["edogawa","江戸川",35.690,139.872],["heiwajima","平和島",35.582,139.744],["tamagawa","多摩川",35.656,139.499],["hamanako","浜名湖",34.690,137.564],["gamagori","蒲郡",34.822,137.220],["tokoname","常滑",34.881,136.832],["tsu","津",34.700,136.522],["mikuni","三国",36.215,136.163],["biwako","びわこ",35.034,135.866],["suminoe","住之江",34.611,135.478],["amagasaki","尼崎",34.718,135.389],["naruto","鳴門",34.199,134.600],["marugame","丸亀",34.302,133.803],["kojima","児島",34.457,133.807],["miyajima","宮島",34.311,132.301],["tokuyama","徳山",34.035,131.790],["shimonoseki","下関",33.983,130.977],["wakamatsu","若松",33.903,130.811],["ashiya","芦屋",33.887,130.664],["fukuoka","福岡",33.594,130.392],["karatsu","唐津",33.452,129.973],["omura","大村",32.917,129.951]].map((a,i)=>({no:i+1,key:a[0],name:a[1],lat:a[2],lon:a[3]}));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const now=new Date();
+const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+const DIR=["北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"];
+const dirName=d=>d==null?"—":DIR[Math.round(((d%360)+360)%360/22.5)%16];
+const lv=w=>w==null?"var(--mute)":w>=7?"var(--w3)":w>=5?"var(--w2)":w>=3?"var(--w1)":"var(--w0)";
+const word=w=>w==null?"":w>=7?"強風":w>=5?"やや強い":w>=3?"ふつう":"穏やか";
+const arrow=(d,c)=>d==null?"":`<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(${(d+180)%360} 12 12)"><path d="M12 3l6 9h-4v9h-4v-9H6z" style="fill:${c||"currentColor"}"/></g></svg>`;
+const WX=c=>c==null?"—":c===0?"快晴":c===1?"晴れ":c===2?"晴れ時々曇り":c===3?"曇り":c<=48?"霧":c<=57?"霧雨":c<=67?"雨":c<=77?"雪":c<=82?"にわか雨":c<=86?"にわか雪":"雷雨";
+let S={date:null,at:null,sched:{},fc:null,obs:{}},sel=null;
+
+function load(){try{const x=JSON.parse(localStorage.getItem("suimen1")||"null");if(x&&x.date===todayStr())S=x}catch(e){}}
+function save(){try{localStorage.setItem("suimen1",JSON.stringify(S))}catch(e){}}
+
+async function getSched(){
+  const r=await fetch("https://boatraceopenapi.github.io/api/v1/today.json",{cache:"no-store"});
+  if(!r.ok)throw new Error("sched");
+  const j=await r.json();const st=j.programs&&j.programs.stadiums||{};const out={};
+  for(const [n,v] of Object.entries(st)){
+    const rs=Object.values(v.races||{});if(!rs.length)continue;
+    if(String(rs[0].date)!==todayStr())continue;
+    const c=rs.map(x=>String(x.closed_at).slice(11,16)).sort();
+    out[n]={title:String(rs[0].title||""),day:String(rs[0].day_number_source||""),first:c[0],last:c[c.length-1]};
+  }
+  return out;
+}
+async function getFc(){
+  const q=new URLSearchParams({latitude:V.map(v=>v.lat).join(","),longitude:V.map(v=>v.lon).join(","),hourly:"temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m",daily:"weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_direction_10m_dominant",wind_speed_unit:"ms",timezone:"Asia/Tokyo",forecast_days:"3"});
+  const r=await fetch("https://api.open-meteo.com/v1/forecast?"+q);if(!r.ok)throw new Error("fc");
+  const j=await r.json();return (Array.isArray(j)?j:[j]).map(a=>({h:a.hourly,d:a.daily}));
+}
+async function getObs(){
+  const lt=(await (await fetch("https://www.jma.go.jp/bosai/amedas/data/latest_time.txt",{cache:"no-store"})).text()).trim();
+  const ts=lt.replace(/[-T:]/g,"").slice(0,12)+"00";
+  const [tb,mp]=await Promise.all([fetch("https://www.jma.go.jp/bosai/amedas/const/amedastable.json").then(r=>r.json()),fetch("https://www.jma.go.jp/bosai/amedas/data/map/"+ts+".json").then(r=>r.json())]);
+  const out={};
+  for(const v of V){let best=null,bd=1e9;
+    for(const [id,s] of Object.entries(tb)){const o=mp[id];if(!o||!o.wind||o.wind[0]==null)continue;
+      const la=s.lat[0]+s.lat[1]/60,lo=s.lon[0]+s.lon[1]/60;const dy=(la-v.lat)*111,dx=(lo-v.lon)*91;const d=Math.hypot(dx,dy);
+      if(d<bd){bd=d;best={st:String(s.kjName),km:Math.round(d),w:o.wind[0],d:o.windDirection&&o.windDirection[0]?o.windDirection[0]*22.5:null,t:o.temp?o.temp[0]:null}}}
+    if(best&&best.km<=30)out[v.no]=best;}
+  return {at:lt.slice(11,16),by:out};
+}
+
+function win(v){const s=S.sched[v.no];if(s){const a=+s.first.slice(0,2),b=+s.last.slice(0,2);return [Math.max(0,a-1),b]}return [9,17]}
+function rows(v){const f=S.fc&&S.fc[v.no-1];if(!f)return [];const [a,b]=win(v);const t=todayStr();const out=[];
+  f.h.time.forEach((tm,i)=>{if(tm.slice(0,10)!==t)return;const h=+tm.slice(11,13);if(h<a||h>b)return;out.push({h,w:f.h.wind_speed_10m[i],d:f.h.wind_direction_10m[i],g:f.h.wind_gusts_10m[i],t:f.h.temperature_2m[i],p:f.h.precipitation_probability[i],c:f.h.weather_code[i]})});return out}
+function maxW(v,fut){const r=rows(v).filter(x=>!fut||x.h>=new Date().getHours());if(!r.length)return null;return r.reduce((m,x)=>x.w>m.w?x:m)}
+function cur(v){const f=S.fc&&S.fc[v.no-1];if(!f)return null;const k=todayStr()+"T"+pad(new Date().getHours())+":00";const i=f.h.time.indexOf(k);return i<0?null:{w:f.h.wind_speed_10m[i],d:f.h.wind_direction_10m[i],g:f.h.wind_gusts_10m[i],t:f.h.temperature_2m[i],p:f.h.precipitation_probability[i],c:f.h.weather_code[i]}}
+function band(s){if(!s)return "";const a=s.first,b=s.last;return a<"09:30"?"モーニング":b>"21:30"?"ミッドナイト":a>="14:00"?"ナイター":"デイ"}
+const fmt=w=>w==null?"—":(Math.round(w*10)/10).toFixed(w<10?1:0);
+
+function order(){return V.slice().sort((x,y)=>{const ox=!!S.sched[x.no],oy=!!S.sched[y.no];if(ox!==oy)return ox?-1:1;const mx=maxW(x),my=maxW(y);return (my?my.w:-1)-(mx?mx.w:-1)})}
+
+function renderTop(){const d=new Date();$("date").innerHTML=`${d.getMonth()+1}月${d.getDate()}日<small>（${"日月火水木金土"[d.getDay()]}）</small>`;
+  $("upd").textContent=S.at?`最終更新 ${S.at}・アメダス ${S.obs.at||"—"} 時点`:"データを読み込み中";}
+function renderBanner(){const open=V.filter(v=>S.sched[v.no]);const b=$("banner");if(!open.length||!S.fc){b.hidden=true;return}
+  let top=null,tv=null;for(const v of open){const m=maxW(v,true)||maxW(v);if(m&&(!top||m.w>top.w)){top=m;tv=v}}
+  if(!top){b.hidden=true;return}b.hidden=false;b.dataset.k=tv.key;
+  b.innerHTML=`<div><div class="k">今日いちばん風が強くなる開催場</div><div class="v">${esc(tv.name)}<span>${esc(band(S.sched[tv.no]))}・${top.h}時ごろ ${esc(dirName(top.d))}の風</span></div></div><div class="big num" style="color:${top.w>=5?"#FF8A73":"#fff"}">${fmt(top.w)}<small>m</small></div>`;}
+function renderGrid(){$("grid").innerHTML=order().map(v=>{const s=S.sched[v.no],m=maxW(v);return `<button class="chip${s?"":" off"}" type="button" data-k="${v.key}" aria-pressed="${sel===v.key}"><span class="n">${s?"<i></i>":""}${esc(v.name)}</span><span class="s">${s?esc(band(s))+" "+esc(s.first)+"〜":"開催なし"}</span><span class="m num" style="color:${sel===v.key?"#fff":lv(m&&m.w)}">${fmt(m&&m.w)}<small>m</small>${arrow(m&&m.d)}</span><span class="s">${m?esc(dirName(m.d))+"の風・"+m.h+"時":"予報なし"}</span></button>`}).join("")}
+function dial(d,c){const t=[0,90,180,270].map((a,i)=>`<text x="${60+44*Math.sin(a*Math.PI/180)}" y="${64-44*Math.cos(a*Math.PI/180)}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6">${"北東南西"[i]}</text>`).join("");
+  return `<svg class="dial" viewBox="0 0 120 120" aria-label="${esc(dirName(d))}の風"><circle cx="60" cy="60" r="56" style="fill:var(--tile)"/><circle cx="60" cy="60" r="34" style="fill:none;stroke:var(--line)" stroke-width="2"/>${t}${d==null?"":`<g transform="rotate(${(d+180)%360} 60 60)"><path d="M60 22l12 22h-8v38h-8V44h-8z" style="fill:${c}"/></g>`}</svg>`}
+function renderHero(){const v=V.find(x=>x.key===sel)||V[0];const s=S.sched[v.no],o=S.obs.by&&S.obs.by[v.no],c=cur(v),f=S.fc&&S.fc[v.no-1];
+  const w=o?o.w:c&&c.w,d=o?o.d:c&&c.d,col=lv(w);const r=rows(v),hr=new Date().getHours();const mx=Math.max(10,...r.map(x=>x.g||x.w||0));
+  const days=f?f.d.time.map((t,i)=>`<div class="day"><div class="d">${+t.slice(5,7)}/${+t.slice(8,10)}（${"日月火水木金土"[new Date(t+"T12:00").getDay()]}）</div><div class="w">${esc(WX(f.d.weather_code[i]))}</div><div class="x num">${Math.round(f.d.temperature_2m_min[i])}° / <b>${Math.round(f.d.temperature_2m_max[i])}°</b></div><div class="x">最大 <b class="num" style="color:${lv(f.d.wind_speed_10m_max[i])}">${fmt(f.d.wind_speed_10m_max[i])}</b>m ${esc(dirName(f.d.wind_direction_10m_dominant[i]))}</div></div>`).join(""):"";
+  $("hero").innerHTML=`<div class="hhead"><h1 class="hname">${esc(v.name)}</h1>${s?`<span class="badge">本日開催</span><span class="when">${esc(band(s))} ${esc(s.first)}〜${esc(s.last)}</span>`:`<span class="badge off">今日は開催なし</span>`}</div>${s?`<p class="title">${esc(s.title)}${s.day?"・"+esc(s.day):""}</p>`:""}
+  <div class="now"><div><div class="lbl">${o?`今の風（アメダス${esc(o.st)}・${esc(S.obs.at)}の実測）`:"今の風（予報）"}</div><div class="speed num" style="color:${col}">${fmt(w)}<small>m/s</small></div><div class="sub">${esc(dirName(d))}の風・${esc(word(w))}${c&&c.g!=null?`・突風の予報 ${fmt(c.g)}m`:""}</div></div>${dial(d,col)}</div>
+  <div class="tiles"><div class="tile"><span class="lbl">天気</span><b>${esc(WX(c&&c.c))}</b></div><div class="tile"><span class="lbl">気温</span><b class="num">${o&&o.t!=null?Math.round(o.t):c?Math.round(c.t):"—"}°</b></div><div class="tile"><span class="lbl">降水確率</span><b class="num">${c&&c.p!=null?c.p:"—"}<small>%</small></b></div><div class="tile"><span class="lbl">レース時間の最大</span><b class="num" style="color:${lv(maxW(v)&&maxW(v).w)}">${fmt(maxW(v)&&maxW(v).w)}<small>m</small></b><i>${maxW(v)?maxW(v).h+"時ごろ":""}</i></div></div>
+  <div class="sec"><h2>${s?"レース時間の風":"日中の風"}</h2><span>棒＝風速／線＝突風の予報</span></div>
+  <div class="bars">${r.length?r.map(x=>`<div class="bar${x.h<hr?" past":""}"><span class="t num">${x.h}:00</span>${arrow(x.d,lv(x.w))}<span class="tr"><span class="f" style="width:${Math.min(100,x.w/mx*100)}%;background:${lv(x.w)}"></span>${x.g!=null?`<span class="g" style="left:${Math.min(99,x.g/mx*100)}%"></span>`:""}</span><span class="v num" style="color:${lv(x.w)}">${fmt(x.w)}<small style="font-size:12px;color:var(--mute)">m</small></span></div>`).join(""):`<p class="lbl">予報を読み込み中…</p>`}</div>
+  <div class="sec"><h2>3日間</h2><span>予報</span></div><div class="days">${days}</div>`;}
+function render(){renderTop();renderBanner();renderGrid();renderHero();}
+
+function pick(k,scroll){if(!V.some(v=>v.key===k))return;sel=k;try{history.replaceState(null,"","#"+k)}catch(e){location.hash=k}renderGrid();renderHero();if(scroll)$("hero").scrollIntoView({behavior:"smooth",block:"start"})}
+$("grid").addEventListener("click",e=>{const b=e.target.closest(".chip");if(b)pick(b.dataset.k,true)});
+$("banner").addEventListener("click",()=>{const k=$("banner").dataset.k;if(k)pick(k,true)});
+window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k&&k!==sel)pick(k,false)});
+
+async function refresh(){const btn=$("reload");btn.classList.add("spin");const errs=[];
+  const [a,b,c]=await Promise.allSettled([getSched(),getFc(),getObs()]);
+  if(a.status==="fulfilled")S.sched=a.value;else errs.push("開催情報");
+  if(b.status==="fulfilled")S.fc=b.value;else errs.push("予報");
+  if(c.status==="fulfilled")S.obs=c.value;else errs.push("アメダス");
+  if(errs.length<3){const d=new Date();S.date=todayStr();S.at=pad(d.getHours())+":"+pad(d.getMinutes());save()}
+  $("note").textContent=errs.length?`${errs.join("・")}を取れませんでした。${S.at?S.at+"時点のデータを出しています。":""}`:"";
+  if(!sel||!location.hash){const open=order().find(v=>S.sched[v.no]);const h=location.hash.slice(1);sel=V.some(v=>v.key===h)?h:(sel||(open?open.key:"kiryu"))}
+  render();btn.classList.remove("spin");}
+$("reload").addEventListener("click",refresh);
+const L=[LINKS.x&&`<a href="${esc(LINKS.x)}">X</a>`,LINKS.instagram&&`<a href="${esc(LINKS.instagram)}">Instagram</a>`,LINKS.note&&`<a href="${esc(LINKS.note)}">ペラ僧の選手名鑑（note）</a>`].filter(Boolean);$("links").innerHTML=L.length?"ペラ僧："+L.join("・"):"";
+load();const h0=location.hash.slice(1);sel=V.some(v=>v.key===h0)?h0:null;if(S.fc){if(!sel){const open=order().find(v=>S.sched[v.no]);sel=open?open.key:"kiryu"}render()}else renderTop();
+refresh();setInterval(()=>{if(!document.hidden)refresh()},30*60*1000);
+}
+</script>
+</body>
+</html>
